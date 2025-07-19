@@ -4,11 +4,20 @@ document.addEventListener('DOMContentLoaded', iniciarApp);
 function iniciarApp(){
 
     let selectCategorias = document.querySelector('#categorias');
-    selectCategorias.addEventListener('change', seleccionarCategoria)
     const resultado = document.querySelector('#resultado');
+
+    if(selectCategorias){
+        selectCategorias.addEventListener('change', seleccionarCategoria)
+        obtenerCategorias();
+    }
+
+    const favoritosDiv = document.querySelector('.favoritos')
+
+    if(favoritosDiv){
+        obtenerFavoritos();
+    }
     const modal = new bootstrap.Modal('#modal',{});
 
-    obtenerCategorias();
 
     function obtenerCategorias(){
 
@@ -60,8 +69,8 @@ function iniciarApp(){
 
             const recetaImagen = document.createElement('IMG');
             recetaImagen.classList.add('card-img-top');
-            recetaImagen.alt = `Imagen de la receta ${strMeal}`;
-            recetaImagen.src = strMealThumb;
+            recetaImagen.alt = `Imagen de la receta ${strMeal ?? receta.titulo}`;
+            recetaImagen.src = strMealThumb ?? receta.img;
 
             const recetaCardBody = document.createElement('DIV');
             recetaCardBody.classList.add('card-body');
@@ -74,7 +83,7 @@ function iniciarApp(){
             recetaButton.classList.add('btn','btn-danger');
             recetaButton.textContent = 'Ver receta';
             recetaButton.onclick = function(){
-                seleccionarReceta(idMeal);
+                seleccionarReceta(idMeal ?? receta.id);
             }
 
             recetaCardBody.appendChild(recetaHeading);
@@ -89,12 +98,6 @@ function iniciarApp(){
         })
     }
 
-    function limpiarHtml(opcion){
-        while(opcion.firstChild){
-            opcion.removeChild(opcion.firstChild);
-        }
-    }
-
     function seleccionarReceta(id){
         let url = `https://themealdb.com/api/json/v1/1/lookup.php?i=${id}`;
 
@@ -104,7 +107,7 @@ function iniciarApp(){
     }
 
     function mostrarDetalleReceta(receta){
-        const {idMeal,strIngredient,strInstructions,strMeal,strMealThumb} = receta
+        const {idMeal,strInstructions,strMeal,strMealThumb} = receta
         
         const modalTitle = document.querySelector('.modal .modal-title');
         const modalBody = document.querySelector('.modal .modal-body');
@@ -133,8 +136,89 @@ function iniciarApp(){
             }
         }
 
-        modalBody.appendChild(listGroup)
+        modalBody.appendChild(listGroup);
+
+        const modaFooter = document.querySelector('.modal-footer');
+        limpiarHtml(modaFooter);
+
+        const btnGuardar = document.createElement('BUTTON');
+        btnGuardar.classList.add('btn','btn-danger','col');
+        btnGuardar.textContent = comprobarExistencia(idMeal) ? 'Eliminar Favorito' : 'Guardar Favorito';
+        btnGuardar.onclick = function(){
+
+            if(comprobarExistencia(idMeal)){
+                eliminarFavorito(idMeal);
+                btnGuardar.textContent = 'Guardar Favorito';
+                mostraAlerta('Eliminado Correctamente');
+                location.reload()
+                return;
+            }
+            agregarFavorito({
+                id:idMeal,
+                titulo:strMeal,
+                img:strMealThumb
+            });
+
+            btnGuardar.textContent = 'Eliminar Favorito';
+            mostraAlerta('Agregado Correctamente');
+        }
+
+        const btnCerrar = document.createElement('BUTTON');
+        btnCerrar.classList.add('btn','btn-secondary','col');
+        btnCerrar.textContent = 'Cerrar';
+        btnCerrar.onclick = function(){
+            modal.hide();
+        }
+
+        modaFooter.appendChild(btnGuardar);
+        modaFooter.appendChild(btnCerrar);
 
         modal.show();
+    }
+
+    function agregarFavorito(receta){
+        const favoritos = JSON.parse(localStorage.getItem('favoritos')) ?? []
+        localStorage.setItem('favoritos', JSON.stringify([...favoritos,receta]))
+    }
+
+    function comprobarExistencia(id){
+        const favoritos = JSON.parse(localStorage.getItem('favoritos')) ?? [];
+        return favoritos.some(receta => receta.id === id);
+    }
+
+    function mostraAlerta(mensaje){
+        const toastDiv = document.querySelector('#toast');
+        const toastBody = document.querySelector('.toast-body');
+        const toast = new bootstrap.Toast(toastDiv);
+        toastBody.textContent = mensaje;
+        toast.show();
+    }
+
+    function eliminarFavorito(id){
+        const favoritos = JSON.parse(localStorage.getItem('favoritos')) ?? [];
+        const listaFavoritos = favoritos.filter(fav => fav.id !== id);
+        localStorage.setItem('favoritos', JSON.stringify(listaFavoritos));
+    }
+
+    // FAVORITOS
+    function obtenerFavoritos(){
+        const favoritos = JSON.parse(localStorage.getItem('favoritos')) ?? [];
+        if(favoritos.length){
+            mostrarReceta(favoritos);
+            return;
+        }
+
+        const noFavoritos = document.createElement('P');
+        noFavoritos.classList.add('fs-4','text-center','font-bold','mt-5');
+        noFavoritos.textContent = 'No hay favoritos';
+        favoritosDiv.appendChild(noFavoritos);
+
+    }
+
+    //-----------
+    function limpiarHtml(opcion){
+        while(opcion.firstChild){
+            opcion.removeChild(opcion.firstChild);
+        }
     }
 }
